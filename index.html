@@ -226,7 +226,7 @@ buttons.forEach((button, step) => button.addEventListener('click', () => {
   if (step === 0) out.insertAdjacentHTML('afterbegin', mic);
   shape(step);
 }));
-shape(0);
+buttons[0].click(); // show the Voice step, icon included, on page load
 
 // starfield: the cursor steers, moving it adds speed
 const canvas = document.getElementById('space'), ctx = canvas.getContext('2d');
