@@ -1,219 +1,190 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Midhun C Raj | Portfolio</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midhun C Raj | Software Engineer</title>
+<meta name="description" content="Midhun C Raj, software engineer building AI, voice and real-time backends with FastAPI, PostgreSQL and AWS.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f7;--panel:#fff;--ink:#14203a;--soft:#52607a;--line:#cdd6e4;--accent:#3b4cca;--hot:#ffb020;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1630;--panel:#17213f;--ink:#eef1fb;--soft:#a6b1d0;--line:#2c3860;--accent:#8f9dff}}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:400 1.05rem/1.65 'Instrument Sans',system-ui,sans-serif}
+.wrap{max-width:1080px;margin:auto;padding:0 24px}
+h1,h2,h3{font-family:'Bricolage Grotesque',system-ui,sans-serif;line-height:1.1}
+a{color:var(--accent);text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding-top:22px;padding-bottom:22px}
+header b{font-family:'Bricolage Grotesque',sans-serif;font-size:1.2rem}
+nav{display:flex;gap:20px}
+nav a{color:var(--ink);text-decoration:none}
+nav a:hover{text-decoration:underline}
 
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+.hero{display:grid;grid-template-columns:1.15fr 1fr;gap:48px;align-items:center;padding-top:64px;padding-bottom:88px}
+h1{font-size:clamp(2.6rem,6vw,4.6rem);font-weight:800;letter-spacing:-.03em}
+.hero p{color:var(--soft);margin:22px 0 30px;max-width:48ch}
+.btn{display:inline-block;padding:12px 22px;border:2px solid var(--accent);border-radius:40px;text-decoration:none;font-weight:600;margin:0 8px 8px 0}
+.btn.main{background:var(--accent);color:var(--bg)}
 
-        body {
-            font-family: Arial, sans-serif;
-            background: #101820;
-            color: #f1f5f9;
-            line-height: 1.7;
-        }
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px}
+.wave{display:flex;align-items:center;gap:4px;height:64px;margin-bottom:16px}
+.wave i{flex:1;background:var(--accent);border-radius:4px;height:14%;transition:height .2s}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps button{font:inherit;font-size:.9rem;cursor:pointer;background:none;color:var(--soft);border:1px solid var(--line);border-radius:30px;padding:6px 14px}
+.steps button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#14203a;font-weight:600}
+#out{min-height:130px;margin-top:18px}
+.demo small{color:var(--soft)}
 
-        header {
-            padding: 20px 10%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #17212b;
-        }
+section{padding-top:56px;padding-bottom:56px;border-top:1px solid var(--line)}
+h2{font-size:2.1rem;margin-bottom:32px}
+.role{display:grid;grid-template-columns:240px 1fr;gap:32px}
+.role p,.meta{color:var(--soft)}
+ul{padding-left:20px}
+li{margin-bottom:10px;max-width:70ch}
+li::marker{color:var(--hot)}
+.project{background:var(--accent);color:var(--bg);border-radius:24px;padding:36px}
+.project h3{font-size:1.9rem;margin-bottom:8px}
+.project p{max-width:62ch;margin-bottom:18px}
+.project a{color:inherit;font-weight:600}
+dl{display:grid;grid-template-columns:240px 1fr;gap:14px 32px}
+dt{font-weight:600}
+dd{color:var(--soft)}
+footer{border-top:1px solid var(--line);padding-top:64px;padding-bottom:40px}
+footer h2{font-size:clamp(2rem,5vw,3.4rem);margin-bottom:24px}
+footer small{display:block;margin-top:40px;color:var(--soft)}
 
-        header h2 {
-            color: #38bdf8;
-        }
-
-        nav a {
-            color: white;
-            text-decoration: none;
-            margin-left: 20px;
-        }
-
-        section {
-            padding: 70px 10%;
-        }
-
-        .hero {
-            min-height: 75vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-
-        .hero h1 {
-            font-size: 3rem;
-            margin-bottom: 15px;
-        }
-
-        .hero span {
-            color: #38bdf8;
-        }
-
-        .hero p {
-            max-width: 600px;
-            color: #cbd5e1;
-        }
-
-        h2 {
-            color: #38bdf8;
-            margin-bottom: 20px;
-        }
-
-        .card {
-            background: #1e293b;
-            padding: 25px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-        }
-
-        .skills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        .skills span {
-            background: #263b50;
-            padding: 10px 18px;
-            border-radius: 6px;
-        }
-
-        a.button {
-            display: inline-block;
-            margin-top: 25px;
-            padding: 12px 22px;
-            background: #38bdf8;
-            color: #101820;
-            text-decoration: none;
-            border-radius: 6px;
-            font-weight: bold;
-        }
-
-        footer {
-            text-align: center;
-            padding: 25px;
-            background: #17212b;
-            color: #94a3b8;
-        }
-
-        @media (max-width: 600px) {
-            header {
-                flex-direction: column;
-                gap: 10px;
-            }
-
-            nav a {
-                margin: 0 7px;
-                font-size: 14px;
-            }
-
-            .hero h1 {
-                font-size: 2.2rem;
-            }
-
-            section {
-                padding: 50px 7%;
-            }
-        }
-    </style>
+@media (max-width:760px){
+ .hero,.role,dl{grid-template-columns:1fr}
+ .hero{padding-top:32px}
+ dd{margin-bottom:10px}
+ .project{padding:26px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.wave i{transition:none}}
+</style>
 </head>
-
 <body>
 
-<header>
-    <h2>Your Name</h2>
-    <nav>
-        <a href="#about">About</a>
-        <a href="#skills">Skills</a>
-        <a href="#projects">Projects</a>
-        <a href="#contact">Contact</a>
-    </nav>
+<header class="wrap">
+  <b>Midhun C Raj</b>
+  <nav>
+    <a href="#experience">Experience</a>
+    <a href="#projects">Projects</a>
+    <a href="#skills">Skills</a>
+    <a href="#contact">Contact</a>
+  </nav>
 </header>
 
-<section class="hero">
-    <h1>Hello, I'm <span>Your Name</span></h1>
-    <h3>Computer Science Engineer</h3>
-    <p>
-        Welcome to my portfolio. I'm passionate about
-        technology, programming, problem solving and
-        continuously learning new things.
-    </p>
-    <a class="button" href="#projects">Explore My Work</a>
+<main>
+<div class="wrap hero">
+  <div>
+    <h1>I build software that listens.</h1>
+    <p>I’m Midhun, a software engineer from Kerala. I build AI-powered products that turn voice, video, email and text into something a team can act on.</p>
+    <a class="btn main" href="#experience">See my work</a>
+    <a class="btn" href="mailto:midhuncraj2002@gmail.com">Email me</a>
+  </div>
+  <div class="demo">
+    <div class="wave" id="wave" aria-hidden="true"></div>
+    <div class="steps">
+      <button aria-pressed="true">Voice</button>
+      <button aria-pressed="false">Transcript</button>
+      <button aria-pressed="false">Summary</button>
+      <button aria-pressed="false">Ticket</button>
+    </div>
+    <p id="out" aria-live="polite">A customer leaves a voice message. Press each step to follow it to a support ticket.</p>
+    <small>An illustrative example of the workflows I build.</small>
+  </div>
+</div>
+
+<section class="wrap" id="experience">
+  <h2>Experience</h2>
+  <div class="role">
+    <div>
+      <h3>WhatsDesk</h3>
+      <p>Software Engineer<br>June 2025 to Sep 2026<br>Remote, Bengaluru</p>
+    </div>
+    <ul>
+      <li>Engineered a production-grade AI customer support platform for voice, video, email and text, using FastAPI, PostgreSQL, WebSockets and AWS.</li>
+      <li>Built Voice AI workflows with OpenAI APIs and Whisper: transcription, analysis, summaries, ticket generation and assisted replies.</li>
+      <li>Integrated Shopify, Freshdesk and Zendesk for automated ticket creation and conversation processing.</li>
+      <li>Published a Chrome extension that lets Gmail users record audio and video from an email, with automatic transcription.</li>
+      <li>Built an embeddable support widget and agent dashboard with audio, video and screen recording.</li>
+      <li>Added secure authentication and subscription billing with Dodo Payments.</li>
+      <li>Ran production deployments on AWS (EC2, S3, RDS) with Docker and Nginx.</li>
+    </ul>
+  </div>
 </section>
 
-<section id="about">
-    <h2>About Me</h2>
-    <div class="card">
-        <p>
-            I am a Computer Science and Engineering graduate
-            interested in software development, computer
-            science fundamentals and emerging technologies.
-            I enjoy learning and building projects that
-            solve real-world problems.
-        </p>
-    </div>
+<section class="wrap" id="projects">
+  <h2>Projects</h2>
+  <article class="project">
+    <h3>AI Video Summarizer</h3>
+    <p>Turns long videos into short highlight reels. Whisper transcribes the speech, Transformer models summarize it, TF-IDF and cosine similarity pick the key moments, and MoviePy stitches them together with AI narration.</p>
+    <p>Python, FastAPI, OpenAI Whisper, MoviePy. Oct 2023 to May 2024.</p>
+    <a href="https://github.com/midhun-craj/ai-video-summarizer">View the code on GitHub</a>
+  </article>
 </section>
 
-<section id="skills">
-    <h2>Technical Skills</h2>
-    <div class="skills">
-        <span>C</span>
-        <span>Python</span>
-        <span>HTML</span>
-        <span>CSS</span>
-        <span>JavaScript</span>
-        <span>SQL</span>
-        <span>Git & GitHub</span>
-    </div>
+<section class="wrap" id="skills">
+  <h2>Skills</h2>
+  <dl>
+    <dt>Languages</dt><dd>Python, Java, JavaScript, SQL, C</dd>
+    <dt>Backend</dt><dd>FastAPI, REST APIs, WebSockets, Spring Boot</dd>
+    <dt>Frontend</dt><dd>React, HTML, CSS</dd>
+    <dt>Database</dt><dd>PostgreSQL</dd>
+    <dt>Generative AI</dt><dd>OpenAI APIs, OpenAI Whisper, speech-to-text</dd>
+    <dt>Cloud and DevOps</dt><dd>AWS (EC2, S3, RDS), Docker, Nginx</dd>
+    <dt>Tools and concepts</dt><dd>Git, VS Code, OOP, database design, SDLC</dd>
+  </dl>
 </section>
 
-<section id="projects">
-    <h2>My Projects</h2>
-
-    <div class="card">
-        <h3>Project One</h3>
-        <p>Describe your project, the technologies used
-        and what you accomplished.</p>
-    </div>
-
-    <div class="card">
-        <h3>Project Two</h3>
-        <p>Add another project and explain its purpose
-        and functionality.</p>
-    </div>
+<section class="wrap" id="education">
+  <h2>Education</h2>
+  <dl>
+    <dt>B.Tech, Computer Science and Engineering</dt>
+    <dd>APJ Abdul Kalam Technological University, Kollam. Nov 2020 to June 2024.</dd>
+    <dt>Certification</dt>
+    <dd>Mathematics for Machine Learning and Data Science Specialization, DeepLearning.AI, Nov 2026.</dd>
+  </dl>
 </section>
+</main>
 
-<section id="contact">
-    <h2>Contact Me</h2>
-    <div class="card">
-        <p>Email: your-email@example.com</p>
-        <p>
-            GitHub:
-            <a href="https://github.com/yourusername">
-                My GitHub Profile
-            </a>
-        </p>
-        <p>
-            LinkedIn:
-            <a href="https://linkedin.com/in/yourusername">
-                My LinkedIn
-            </a>
-        </p>
-    </div>
-</section>
-
-<footer>
-    <p>© 2026 Your Name. All rights reserved.</p>
+<footer class="wrap" id="contact">
+  <h2>Let’s build something together.</h2>
+  <a class="btn main" href="mailto:midhuncraj2002@gmail.com">midhuncraj2002@gmail.com</a>
+  <a class="btn" href="https://github.com/Midhun-CRaj">GitHub</a>
+  <a class="btn" href="https://linkedin.com/in/MidhunCRaj">LinkedIn</a>
+  <small>© 2026 Midhun C Raj</small>
 </footer>
 
+<script>
+const text = [
+  '🎙️ “Hi, my order arrived yesterday but the box was damaged. Can I get a replacement?”',
+  'Speech becomes text: “Hi, my order arrived yesterday but the box was damaged…”',
+  'Summary: the order arrived damaged and the customer wants a replacement.',
+  'Ticket created: “Replacement request, damaged delivery.” A suggested reply is ready for the agent.'
+];
+const wave = document.getElementById('wave');
+const out = document.getElementById('out');
+const buttons = document.querySelectorAll('.steps button');
+
+for (let i = 0; i < 36; i++) wave.appendChild(document.createElement('i'));
+
+function shape(step) {
+  [...wave.children].forEach((bar, i) => {
+    const voice = 20 + Math.abs(Math.sin(i * .7) * Math.cos(i * .23)) * 80;
+    const heights = [voice, i % 6 === 5 ? 8 : 45, i % 12 < 8 ? 30 : 8, 100];
+    bar.style.height = heights[step] + '%';
+  });
+}
+
+buttons.forEach((button, step) => button.addEventListener('click', () => {
+  buttons.forEach(b => b.setAttribute('aria-pressed', b === button));
+  out.textContent = text[step];
+  shape(step);
+}));
+shape(0);
+</script>
 </body>
 </html>
