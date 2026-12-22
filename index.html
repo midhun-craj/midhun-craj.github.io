@@ -12,11 +12,11 @@
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{background:var(--bg);color:var(--ink);font:400 1.05rem/1.65 'Instrument Sans',system-ui,sans-serif}
-.wrap{max-width:1080px;margin:auto;padding:0 24px}
+.wrap{max-width:1080px;margin:auto;padding-left:24px;padding-right:24px}
 h1,h2,h3{font-family:'Bricolage Grotesque',system-ui,sans-serif;line-height:1.1}
 a{color:var(--accent);text-underline-offset:4px}
 :focus-visible{outline:3px solid var(--hot);outline-offset:3px}
-header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding-top:22px;padding-bottom:22px}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding-top:36px;padding-bottom:28px}
 header b{font-family:'Bricolage Grotesque',sans-serif;font-size:1.2rem}
 nav{display:flex;gap:20px}
 nav a{color:var(--ink);text-decoration:none}
@@ -37,7 +37,7 @@ h1{font-size:clamp(2.6rem,6vw,4.6rem);font-weight:800;letter-spacing:-.03em}
 #out{min-height:130px;margin-top:18px}
 .demo small{color:var(--soft)}
 
-section{padding-top:56px;padding-bottom:56px;border-top:1px solid var(--line)}
+section{padding-top:80px;padding-bottom:80px;border-top:1px solid var(--line)}
 h2{font-size:2.1rem;margin-bottom:32px}
 .role{display:grid;grid-template-columns:240px 1fr;gap:32px}
 .role p,.meta{color:var(--soft)}
@@ -85,9 +85,23 @@ h1{background:linear-gradient(100deg,#fff 20%,#7df3ff,#c69cff,#fff 80%);backgrou
 .btn:hover{transform:translateY(-2px);box-shadow:0 0 24px #7df3ff77}
 .btn.main{color:#000}
 @media (prefers-reduced-motion:reduce){h1,.demo,.project{animation:none}.demo,.nebula{transform:none}}
+
+/* liquid glass cursor */
+.lens{position:fixed;left:0;top:0;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;pointer-events:none;z-index:99;opacity:0;transition:opacity .3s;-webkit-backdrop-filter:blur(1px) saturate(1.8) brightness(1.15);backdrop-filter:blur(1px) saturate(1.8) brightness(1.15);border:1px solid rgba(255,255,255,.28);box-shadow:inset 8px 8px 18px rgba(255,255,255,.18),inset -8px -10px 22px rgba(125,243,255,.25),0 8px 30px rgba(0,0,0,.35)}
+.lens::after{content:"";position:absolute;left:18%;top:12%;width:30%;height:18%;border-radius:50%;background:rgba(255,255,255,.45);filter:blur(5px);transform:rotate(-35deg)}
+.lens.drop{width:34px;height:34px;margin:-17px 0 0 -17px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="liquid" x="0" y="0" width="110" height="110" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feImage id="map" x="0" y="0" width="110" height="110" result="m"/>
+    <feDisplacementMap in="SourceGraphic" in2="m" scale="48" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<div class="lens" aria-hidden="true"></div>
+<div class="lens drop" aria-hidden="true"></div>
+
 <canvas id="space" aria-hidden="true"></canvas>
 <div class="nebula" aria-hidden="true"></div>
 
@@ -263,6 +277,45 @@ addEventListener('pointermove', e => {
 addEventListener('resize', resize);
 resize();
 if (!still) draw();
+
+// liquid glass cursor: lags behind, stretches with speed
+if (matchMedia('(pointer: fine)').matches && !still) {
+  const lenses = [...document.querySelectorAll('.lens')];
+  // displacement map that bends the page near the rim of the lens
+  const m = document.createElement('canvas');
+  m.width = m.height = 110;
+  const g = m.getContext('2d'), img = g.createImageData(110, 110);
+  for (let y = 0; y < 110; y++) for (let x = 0; x < 110; x++) {
+    const nx = (x - 55) / 55, ny = (y - 55) / 55, r = Math.hypot(nx, ny);
+    const k = r < 1 ? r * r : 0;
+    img.data.set([128 - nx * k * 127, 128 - ny * k * 127, 128, 255], (y * 110 + x) * 4);
+  }
+  g.putImageData(img, 0, 0);
+  document.getElementById('map').setAttribute('href', m.toDataURL());
+  // only Chromium browsers can refract the backdrop; others keep the frosted glass
+  if (navigator.userAgentData) lenses[0].style.backdropFilter = 'url(#liquid) saturate(1.8) brightness(1.15)';
+
+  const pos = lenses.map(() => ({x: -200, y: -200}));
+  let tx = -200, ty = -200;
+  addEventListener('pointermove', e => {
+    tx = e.clientX;
+    ty = e.clientY;
+    lenses.forEach(l => l.style.opacity = 1);
+  });
+  document.documentElement.addEventListener('pointerleave', () => lenses.forEach(l => l.style.opacity = 0));
+  (function flow() {
+    lenses.forEach((l, i) => {
+      const p = pos[i], ease = i ? .07 : .2;
+      const dx = tx - p.x, dy = ty - p.y;
+      p.x += dx * ease;
+      p.y += dy * ease;
+      const stretch = Math.min(Math.hypot(dx, dy) / 300, .45);
+      const angle = Math.atan2(dy, dx);
+      l.style.transform = `translate(${p.x}px,${p.y}px) rotate(${angle}rad) scale(${1 + stretch},${1 - stretch * .6}) rotate(${-angle}rad)`;
+    });
+    requestAnimationFrame(flow);
+  })();
+}
 </script>
 </body>
 </html>
