@@ -262,6 +262,17 @@ function draw() {
     ctx.moveTo(W / 2 + s.x / old * W / 2, H / 2 + s.y / old * H / 2);
     ctx.lineTo(px + .1, py);
     ctx.stroke();
+    // stars near the cursor link up like tracked feature points
+    const tx = (mx + 1) * W / 2, ty = (my + 1) * H / 2, d = Math.hypot(px - tx, py - ty);
+    if ((mx || my) && d < 190) {
+      ctx.strokeStyle = `rgba(125,243,255,${(1 - d / 190) * .7})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.strokeRect(px - 4, py - 4, 8, 8);
+    }
   }
   if (!still) requestAnimationFrame(draw);
 }
