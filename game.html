@@ -128,7 +128,7 @@ function show(title, msg, button) {
 }
 function brief() {
   const [name, target] = LEVELS[level];
-  show(`Level ${level + 1} of 7. ${name}`, `Collect ${goal()} × ${target}. Hold your scanner on an object until it reaches 0.90, then click or tap it. Dangerous objects kill you, and a space mine explodes if you stay locked on it. Alien ships this level: ${level + 1}. Keys: Space for scan pulse, P to pause, M to mute.` + (level > 1 ? ' Warning: some hazards disguise themselves at low confidence.' : ''), 'Launch');
+  show(`Level ${level + 1} of 7. ${name}`, `Collect ${goal()} × ${target}. Hold your scanner on an object until it reaches 0.90, then click or tap it. Dangerous objects kill you, and a space mine explodes if you stay locked on it. Alien ships this level: ${level + 1}. On a phone, drag anywhere to move the scanner and tap to collect. Keys: Space for scan pulse, P to pause, M to mute.` + (level > 1 ? ' Warning: some hazards disguise themselves at low confidence.' : ''), 'Launch');
 }
 $('go').onclick = () => {
   objects = [];
@@ -170,18 +170,44 @@ function steer(e) {
 }
 // with a mouse, the ship stays at the edge of the play area while you use the controls
 addEventListener('pointermove', e => {
-  if (paused || (e.pointerType === 'touch' && e.target !== c)) return;
+  if (paused || e.pointerType === 'touch') return;
   steer(e);
 });
+// touch: drag anywhere to move the scanner, lift and it stays put, tap an identified object to collect
+const fingers = new Map();
+c.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  if (!paused) {
+    ship.x = Math.max(18, Math.min(W - 18, ship.x + (e.clientX - f.x) * 1.4));
+    ship.y = Math.max(18, Math.min(H - 18, ship.y + (e.clientY - f.y) * 1.4));
+  }
+  f.travel += Math.hypot(e.clientX - f.x, e.clientY - f.y);
+  f.x = e.clientX;
+  f.y = e.clientY;
+});
+c.addEventListener('pointerup', e => {
+  const f = fingers.get(e.pointerId);
+  fingers.delete(e.pointerId);
+  if (f && f.travel < 12 && performance.now() - f.start < 350) collect(e.clientX, e.clientY, true);
+});
+c.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
 c.onpointerdown = e => {
+  if (e.pointerType === 'touch') {
+    fingers.set(e.pointerId, {x: e.clientX, y: e.clientY, travel: 0, start: performance.now()});
+    return;
+  }
   if (!paused) steer(e);
+  collect(ship.x, ship.y, false);
+};
+function collect(px, py, touch) {
   if (!playing || paused) return;
   const hit = objects.findLast(o => {
     const [x, y, r] = place(o);
-    return Math.hypot(x - ship.x, y - ship.y) < r + 14;
+    return Math.hypot(x - px, y - py) < r + (touch ? 24 : 14);
   });
   // on touch screens a tap only collects a fully identified object
-  if (!hit || (e.pointerType === 'touch' && hit.conf < .9)) return;
+  if (!hit || (touch && hit.conf < .9)) return;
   objects.splice(objects.indexOf(hit), 1);
   picks++;
   if (hit.kind === 'danger') return show('Ship destroyed', `You collected ${hit.name}. Wait for a confident reading.\n\n${report()}`, 'Retry level');
@@ -198,7 +224,7 @@ c.onpointerdown = e => {
   level++;
   brief();
   $('msg').textContent = summary + '\n\nNext: ' + $('msg').textContent;
-};
+}
 function say(text) { note = text; noteTime = 2; }
 function damage(text) {
   say(text);
