@@ -351,8 +351,10 @@ function frame(now) {
 }
 
 function update(dt) {
-  ship.x = Math.max(18, Math.min(W - 18, ship.x + joy.x * 420 * dt));
-  ship.y = Math.max(18, Math.min(H - 18, ship.y + joy.y * 420 * dt));
+  // top speed in pixels per second; small pushes are slower still, for fine aiming
+  const speed = 280 * Math.hypot(joy.x, joy.y);
+  ship.x = Math.max(18, Math.min(W - 18, ship.x + joy.x * speed * dt));
+  ship.y = Math.max(18, Math.min(H - 18, ship.y + joy.y * speed * dt));
   if ((spawn -= dt) <= 0) {
     add();
     spawn = 1.3 - level * .1;
