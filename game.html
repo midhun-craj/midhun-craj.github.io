@@ -8,19 +8,25 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#000;color:#eef2ff;font-family:system-ui,sans-serif;overflow:hidden}
 canvas{display:block;touch-action:none;cursor:crosshair}
-a{position:fixed;right:16px;bottom:14px;color:#7df3ff}
+#exit{position:fixed;right:12px;top:12px;display:flex;align-items:center;gap:8px;padding:9px 16px;font:700 .8rem ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;color:#eef2ff;background:#0a0d1fcc;border:1px solid #7df3ff66;border-radius:10px;transition:.2s}
+#exit svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+#exit:hover,#exit.sure{background:#ff4d6d;border-color:#ff4d6d;color:#000;box-shadow:0 0 18px #ff4d6d88}
 #panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:92vh;overflow:auto;background:#0a0d1ff2;border:1px solid #7df3ff66;border-radius:18px;padding:26px;line-height:1.55;text-align:center}
 h1{font-size:1.5rem;margin-bottom:10px;color:#7df3ff}
 button{margin-top:18px;font:600 1rem system-ui;padding:10px 26px;border:0;border-radius:30px;background:#7df3ff;color:#000;cursor:pointer}
-#bar{position:fixed;left:12px;bottom:10px;display:flex;gap:8px}#bar button{margin:0;padding:8px 14px;font-size:.85rem}#msg{white-space:pre-line}
+#bar{position:fixed;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px}#bar button{margin:0;padding:8px 14px;font-size:.85rem}#msg{white-space:pre-line}
+/* control strip below the play area */
+#bar{left:0;right:0;bottom:0;padding:10px 12px;align-items:center;background:#0a0d1f;border-top:1px solid #7df3ff44}
+#exit{position:static;margin-left:auto}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="panel"><h1 id="title"></h1><p id="msg"></p><button id="go">Launch</button></div>
-<div id="bar"><button id="pulse">Scan pulse (2)</button><button id="pause">Pause</button><button id="mute">Sound on</button></div>
-<a href="./">Exit to portfolio</a>
+<div id="bar"><button id="pulse">Scan pulse (2)</button><button id="pause">Pause</button><button id="mute">Sound on</button><button id="music">Music off</button><a id="exit" href="./" aria-label="Exit to portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Exit</span></a></div>
 <script>
+// GitHub Pages also serves this file at /game, so show the shorter address
+if (location.hostname.endsWith('github.io')) history.replaceState(null, '', location.pathname.replace(/\.html$/, ''));
 const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
 // [civilization, what to collect, colour]
 const LEVELS = [
@@ -68,8 +74,32 @@ function toggleMute() {
   $('mute').textContent = muted ? 'Sound off' : 'Sound on';
 }
 $('pulse').onclick = pulse;
+// mid-game, the first press pauses and asks, so a stray click can't end the run
+$('exit').onclick = e => {
+  const button = $('exit');
+  if (!playing || button.classList.contains('sure')) return;
+  e.preventDefault();
+  if (!paused) togglePause();
+  button.classList.add('sure');
+  button.lastElementChild.textContent = 'Quit game?';
+  setTimeout(() => {
+    button.classList.remove('sure');
+    button.lastElementChild.textContent = 'Exit';
+  }, 3000);
+};
 $('pause').onclick = togglePause;
 $('mute').onclick = toggleMute;
+// background music: music.mp3 sits in the same folder as this page
+const song = new Audio('music.mp3');
+song.loop = true;
+song.volume = .35;
+$('music').onclick = async () => {
+  if (song.paused) {
+    try { await song.play(); } catch { $('music').textContent = 'Music unavailable'; return; }
+  } else song.pause();
+  $('music').textContent = song.paused ? 'Music off' : 'Music on';
+  $('music').blur();
+};
 addEventListener('keydown', e => {
   if (e.code === 'KeyM') toggleMute();
   if (!playing) return;
@@ -82,8 +112,9 @@ const pick = a => a[Math.random() * a.length | 0];
 const goal = () => 4 + level;
 
 function resize() {
+  // the game ends above the controls
   W = c.width = innerWidth;
-  H = c.height = innerHeight;
+  H = c.height = innerHeight - $('bar').offsetHeight;
 }
 addEventListener('resize', resize);
 resize();
@@ -133,10 +164,17 @@ const place = o => {
   return [W / 2 + o.x * W * k * .7, H / 2 + o.y * H * k * .7, 12 + (1 - o.z) * 34];
 };
 
-c.onpointermove = e => { ship.x = e.clientX; ship.y = e.clientY; };
+function steer(e) {
+  ship.x = Math.min(e.clientX, W - 18);
+  ship.y = Math.min(e.clientY, H - 18);
+}
+// with a mouse, the ship stays at the edge of the play area while you use the controls
+addEventListener('pointermove', e => {
+  if (paused || (e.pointerType === 'touch' && e.target !== c)) return;
+  steer(e);
+});
 c.onpointerdown = e => {
-  ship.x = e.clientX;
-  ship.y = e.clientY;
+  if (!paused) steer(e);
   if (!playing || paused) return;
   const hit = objects.findLast(o => {
     const [x, y, r] = place(o);
