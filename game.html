@@ -27,11 +27,25 @@ button{margin-top:18px;font:600 1rem system-ui;padding:10px 26px;border:0;border
 #stick i{width:48px;height:48px;border-radius:50%;background:#7df3ff;box-shadow:0 0 16px #7df3ff;pointer-events:none}
 #bar #grab{margin:0;width:78px;height:78px;padding:0;border-radius:50%;font-size:1.6rem;background:#c69cff;box-shadow:0 5px 0 #6d4bb0}
 #bar #grab:active{transform:translateY(4px);box-shadow:0 1px 0 #6d4bb0}
-#panel{top:42%;max-height:64vh;z-index:5}
+#panel{top:47%;max-height:84vh;z-index:5}
 }
 #bar #exit{min-width:46px;height:40px;justify-content:center;padding:0 12px;gap:6px}
 #exit span:empty{display:none}
 #exit:not(:hover):not(.sure){background:#141a36;color:#7df3ff;border-color:#7df3ff55}
+/* phone held sideways: joystick in a left column, buttons in a right column */
+@media (pointer:coarse) and (orientation:landscape){
+#bar{top:0;flex-direction:column;flex-wrap:nowrap;align-items:flex-end;gap:5px;padding:8px 12px;background:none;border:0;pointer-events:none}
+#bar>*,#stick,#grab{pointer-events:auto}
+#pad{display:contents}
+#stick{position:fixed;left:12px;bottom:24px}
+#bar #grab{position:fixed;right:24px;bottom:16px;width:70px;height:70px}
+#bar button.icon,#bar #exit{height:36px;margin:0}
+#panel{top:50%;max-height:94vh;padding:16px 22px;font-size:.9rem}
+}
+.mission{font-size:1.15rem;margin-bottom:10px}
+.row{display:grid;grid-template-columns:78px 1fr;gap:10px;text-align:left;padding:7px 0;border-top:1px solid #7df3ff22;font-size:.92rem;line-height:1.4}
+.row b{color:#7df3ff}
+.summary{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #7df3ff66;font-size:.9rem;color:#a9b3d6}
 </style>
 </head>
 <body>
@@ -41,6 +55,8 @@ button{margin-top:18px;font:600 1rem system-ui;padding:10px 26px;border:0;border
 <script>
 // GitHub Pages also serves this file at /game, so show the shorter address
 if (location.hostname.endsWith('github.io')) history.replaceState(null, '', location.pathname.replace(/\.html$/, ''));
+// phones have no keyboard, so instructions change to match
+const touchScreen = matchMedia('(pointer: coarse)').matches;
 const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
 // [civilization, what to collect, colour]
 const LEVELS = [
@@ -53,7 +69,7 @@ const LEVELS = [
   ['Type VI: Beyond', 'origin code', '#ffffff']
 ];
 const JUNK = ['space rock', 'old satellite', 'comet dust'], DANGER = ['antimatter', 'space mine', 'mini black hole'];
-let W, H, level = 0, playing = false, objects, bolts, aliens, got, shield, spawn, last = 0, note = '', noteTime = 0;
+let OX = 0, W, H, level = 0, playing = false, objects, bolts, aliens, got, shield, spawn, last = 0, note = '', noteTime = 0;
 const ship = {x: 0, y: 0};
 let picks = 0, missed = 0, pulses = 2, flash = 0, paused = false, muted = false, audio;
 // short synthesised beeps, no sound files needed
@@ -127,6 +143,11 @@ function ui() {
 }
 ui();
 resize();
+// pause while the phone is being turned, so nothing hits you mid-flip
+matchMedia('(orientation: landscape)').addEventListener('change', () => {
+  if (touchScreen && playing && !paused) togglePause();
+  resize();
+});
 
 // joystick: how far you push sets how fast the scanner moves
 const stick = $('stick'), knob = stick.firstElementChild;
@@ -167,8 +188,11 @@ const goal = () => 4 + level;
 
 function resize() {
   // the game ends above the controls
-  W = c.width = innerWidth;
-  H = c.height = innerHeight - $('bar').offsetHeight;
+  const sideways = touchScreen && innerWidth > innerHeight;
+  OX = sideways ? 132 : 0;
+  W = c.width = innerWidth - OX * 2;
+  H = c.height = sideways ? innerHeight : innerHeight - $('bar').offsetHeight;
+  c.style.marginLeft = OX + 'px';
 }
 addEventListener('resize', resize);
 resize();
@@ -181,8 +205,18 @@ function show(title, msg, button) {
   $('panel').hidden = false;
 }
 function brief() {
-  const [name, target] = LEVELS[level];
-  show(`Level ${level + 1} of 7. ${name}`, `Collect ${goal()} × ${target}. Hold your scanner on an object until it reaches 0.90, then click or tap it. Dangerous objects kill you, and a space mine explodes if you stay locked on it. Alien ships this level: ${level + 1}. On a phone, steer with the joystick and press A to collect. Keys: Space for scan pulse, P to pause, M to mute.` + (level > 1 ? ' Warning: some hazards disguise themselves at low confidence.' : ''), 'Launch');
+  const [name, target, color] = LEVELS[level];
+  show(`Level ${level + 1} of 7. ${name}`, '', 'Launch');
+  const rows = [
+    ['Scan', 'Hold the scanner on an object until it reads 0.90.'],
+    ['Collect', touchScreen ? 'Press A or tap the object.' : 'Click the object.'],
+    ['Avoid', 'Dangerous objects destroy your ship. Break the lock on space mines quickly.'],
+    ['Aliens', `${level + 1} ${level ? 'ships' : 'ship'} firing at you. Keep moving.`],
+    ['Controls', touchScreen ? 'Joystick to move. Icons for pulse, pause and sound.' : 'Mouse to move. Space: scan pulse. P: pause. M: mute.']
+  ];
+  if (level > 1) rows.splice(3, 0, ['Beware', 'Some hazards look like your target until the score rises.']);
+  $('msg').innerHTML = `<p class="mission">Collect <b style="color:${color}">${goal()} × ${target}</b></p>` +
+    rows.map(([label, detail]) => `<div class="row"><b>${label}</b><span>${detail}</span></div>`).join('');
 }
 $('go').onclick = () => {
   objects = [];
@@ -242,7 +276,7 @@ c.addEventListener('pointermove', e => {
 c.addEventListener('pointerup', e => {
   const f = fingers.get(e.pointerId);
   fingers.delete(e.pointerId);
-  if (f && f.travel < 12 && performance.now() - f.start < 350) collect(e.clientX, e.clientY, true);
+  if (f && f.travel < 12 && performance.now() - f.start < 350) collect(e.clientX - OX, e.clientY, true);
 });
 c.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
 c.onpointerdown = e => {
@@ -276,7 +310,7 @@ function collect(px, py, touch) {
   const summary = report();
   level++;
   brief();
-  $('msg').textContent = summary + '\n\nNext: ' + $('msg').textContent;
+  $('msg').insertAdjacentHTML('afterbegin', `<p class="summary">${summary}</p>`);
 }
 function say(text) { note = text; noteTime = 2; }
 function damage(text) {
@@ -335,7 +369,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, .05);
   last = now;
   if (paused && playing) {
-    text('PAUSED. Press P to resume', W / 2, H / 2, '#fff', 'center', 20);
+    text(touchScreen ? 'PAUSED. Tap ▶ to resume' : 'PAUSED. Press P to resume', W / 2, H / 2, '#fff', 'center', 20);
     return requestAnimationFrame(frame);
   }
   g.fillStyle = '#000';
@@ -352,7 +386,7 @@ function frame(now) {
 
 function update(dt) {
   // top speed in pixels per second; small pushes are slower still, for fine aiming
-  const speed = 280 * Math.hypot(joy.x, joy.y);
+  const speed = 180 * Math.hypot(joy.x, joy.y);
   ship.x = Math.max(18, Math.min(W - 18, ship.x + joy.x * speed * dt));
   ship.y = Math.max(18, Math.min(H - 18, ship.y + joy.y * speed * dt));
   if ((spawn -= dt) <= 0) {
