@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kardashev Scanner | Midhun C Raj</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;color:#eef2ff;font-family:system-ui,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none;cursor:crosshair}
+a{position:fixed;right:16px;bottom:14px;color:#7df3ff}
+#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:92vh;overflow:auto;background:#0a0d1ff2;border:1px solid #7df3ff66;border-radius:18px;padding:26px;line-height:1.55;text-align:center}
+h1{font-size:1.5rem;margin-bottom:10px;color:#7df3ff}
+button{margin-top:18px;font:600 1rem system-ui;padding:10px 26px;border:0;border-radius:30px;background:#7df3ff;color:#000;cursor:pointer}
+#bar{position:fixed;left:12px;bottom:10px;display:flex;gap:8px}#bar button{margin:0;padding:8px 14px;font-size:.85rem}#msg{white-space:pre-line}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel"><h1 id="title"></h1><p id="msg"></p><button id="go">Launch</button></div>
+<div id="bar"><button id="pulse">Scan pulse (2)</button><button id="pause">Pause</button><button id="mute">Sound on</button></div>
+<a href="./">Exit to portfolio</a>
+<script>
+const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
+// [civilization, what to collect, colour]
+const LEVELS = [
+  ['Type 0: Home world', 'fuel cell', '#ffd166'],
+  ['Type I: Planetary', 'water ice', '#7df3ff'],
+  ['Type II: Stellar', 'solar core', '#ffb020'],
+  ['Type III: Galactic', 'star map', '#c69cff'],
+  ['Type IV: Universal', 'dark energy', '#8f9dff'],
+  ['Type V: Multiverse', 'portal key', '#ff8ad8'],
+  ['Type VI: Beyond', 'origin code', '#ffffff']
+];
+const JUNK = ['space rock', 'old satellite', 'comet dust'], DANGER = ['antimatter', 'space mine', 'mini black hole'];
+let W, H, level = 0, playing = false, objects, bolts, aliens, got, shield, spawn, last = 0, note = '', noteTime = 0;
+const ship = {x: 0, y: 0};
+let picks = 0, missed = 0, pulses = 2, flash = 0, paused = false, muted = false, audio;
+// short synthesised beeps, no sound files needed
+function beep(freq, time = .09, type = 'sine') {
+  if (muted || !audio) return;
+  const o = audio.createOscillator(), v = audio.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  v.gain.setValueAtTime(.08, audio.currentTime);
+  v.gain.exponentialRampToValueAtTime(.001, audio.currentTime + time);
+  o.connect(v).connect(audio.destination);
+  o.start();
+  o.stop(audio.currentTime + time);
+}
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : 'n/a';
+const report = () => `Detection report\nPrecision ${pct(got, picks)} (${got} right of ${picks} collected)\nRecall ${pct(got, got + missed)} (${got} caught, ${missed} missed)`;
+function pulse() {
+  if (!playing || paused || !pulses) return;
+  pulses--;
+  flash = .4;
+  objects.forEach(o => o.conf = .99);
+  $('pulse').textContent = `Scan pulse (${pulses})`;
+  beep(300, .4, 'triangle');
+}
+function togglePause() {
+  if (!playing) return;
+  paused = !paused;
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+}
+function toggleMute() {
+  muted = !muted;
+  $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+}
+$('pulse').onclick = pulse;
+$('pause').onclick = togglePause;
+$('mute').onclick = toggleMute;
+addEventListener('keydown', e => {
+  if (e.code === 'KeyM') toggleMute();
+  if (!playing) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'Space') { e.preventDefault(); pulse(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && !paused) togglePause(); });
+const stars = Array.from({length: 220}, () => ({x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() || 1}));
+const pick = a => a[Math.random() * a.length | 0];
+const goal = () => 4 + level;
+
+function resize() {
+  W = c.width = innerWidth;
+  H = c.height = innerHeight;
+}
+addEventListener('resize', resize);
+resize();
+
+function show(title, msg, button) {
+  playing = false;
+  $('title').textContent = title;
+  $('msg').textContent = msg;
+  $('go').textContent = button;
+  $('panel').hidden = false;
+}
+function brief() {
+  const [name, target] = LEVELS[level];
+  show(`Level ${level + 1} of 7. ${name}`, `Collect ${goal()} × ${target}. Hold your scanner on an object until it reaches 0.90, then click or tap it. Dangerous objects kill you, and a space mine explodes if you stay locked on it. Alien ships this level: ${level + 1}. Keys: Space for scan pulse, P to pause, M to mute.` + (level > 1 ? ' Warning: some hazards disguise themselves at low confidence.' : ''), 'Launch');
+}
+$('go').onclick = () => {
+  objects = [];
+  bolts = [];
+  got = 0;
+  shield = 3;
+  spawn = 0;
+  picks = missed = 0;
+  pulses = 2;
+  paused = false;
+  $('pulse').textContent = 'Scan pulse (2)';
+  $('pause').textContent = 'Pause';
+  audio ||= new AudioContext();
+  audio.resume();
+  $('go').blur();
+  ship.x = W / 2;
+  ship.y = H * .7;
+  aliens = Array.from({length: level + 1}, (_, i) => ({x: W * (i + 1) / (level + 2), y: 90, t: i * 2, wait: 3 + i * .7, side: (i - level / 2) * 90}));
+  $('panel').hidden = true;
+  playing = true;
+};
+
+function add() {
+  const r = Math.random(), target = LEVELS[level][1];
+  const kind = r < .45 ? 'target' : r < .7 ? 'junk' : 'danger';
+  objects.push({kind, name: kind === 'target' ? target : pick(kind === 'junk' ? JUNK : DANGER),
+    fake: kind === 'danger' && level > 1 && Math.random() < .5,
+    x: Math.random() * 1.2 - .6, y: Math.random() * 1.0 - .5, z: 1, conf: 0, hidden: level > 2 && Math.random() < .2 + level * .08});
+}
+// screen position and size of an object
+const place = o => {
+  const k = .25 / o.z + .5;
+  return [W / 2 + o.x * W * k * .7, H / 2 + o.y * H * k * .7, 12 + (1 - o.z) * 34];
+};
+
+c.onpointermove = e => { ship.x = e.clientX; ship.y = e.clientY; };
+c.onpointerdown = e => {
+  ship.x = e.clientX;
+  ship.y = e.clientY;
+  if (!playing || paused) return;
+  const hit = objects.findLast(o => {
+    const [x, y, r] = place(o);
+    return Math.hypot(x - ship.x, y - ship.y) < r + 14;
+  });
+  // on touch screens a tap only collects a fully identified object
+  if (!hit || (e.pointerType === 'touch' && hit.conf < .9)) return;
+  objects.splice(objects.indexOf(hit), 1);
+  picks++;
+  if (hit.kind === 'danger') return show('Ship destroyed', `You collected ${hit.name}. Wait for a confident reading.\n\n${report()}`, 'Retry level');
+  if (hit.kind === 'junk') return damage(`Wrong sample: ${hit.name}`);
+  got++;
+  beep(880, .15);
+  say(`Collected ${hit.name}`);
+  if (got < goal()) return;
+  if (level === 6) {
+    level = 0;
+    return show('You reached Type VI', `All seven levels complete.\n\n${report()}`, 'Play again');
+  }
+  const summary = report();
+  level++;
+  brief();
+  $('msg').textContent = summary + '\n\nNext: ' + $('msg').textContent;
+};
+function say(text) { note = text; noteTime = 2; }
+function damage(text) {
+  say(text);
+  beep(140, .35, 'sawtooth');
+  if (--shield <= 0) show('Ship destroyed', `Your shields are gone.\n\n${report()}`, 'Retry level');
+}
+
+function text(t, x, y, color, align = 'center', size = 13) {
+  g.fillStyle = color;
+  g.textAlign = align;
+  g.font = `600 ${size}px ui-monospace,monospace`;
+  g.fillText(t, x, y);
+}
+function circle(x, y, r, color) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, 7);
+  g.fill();
+}
+
+function brackets(x, y, r, color) {
+  g.strokeStyle = color;
+  g.lineWidth = 2;
+  const n = r * .45;
+  for (const i of [-1, 1]) for (const j of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(x + i * r, y + j * (r - n));
+    g.lineTo(x + i * r, y + j * r);
+    g.lineTo(x + i * (r - n), y + j * r);
+    g.stroke();
+  }
+}
+
+// a new species each level: its own colour, hull shape and number of eyes
+const SPECIES = ['#7dff8a', '#4de1ff', '#ffb020', '#c69cff', '#ff8ad8', '#ff4d6d', '#ffffff'];
+function alien(x, y, t) {
+  const sides = level + 3, r = 18 + level * 1.5;
+  g.strokeStyle = SPECIES[level];
+  g.fillStyle = SPECIES[level] + '33';
+  g.lineWidth = 2;
+  g.beginPath();
+  for (let i = 0; i < sides * 2; i++) {
+    const a = i * Math.PI / sides + (level > 3 ? t : 0);
+    const d = i % 2 && level % 2 ? r * .55 : r;
+    g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * .75);
+  }
+  g.closePath();
+  g.fill();
+  g.stroke();
+  const eyes = 1 + level % 3;
+  for (let i = 0; i < eyes; i++) circle(x + (i - (eyes - 1) / 2) * 9, y, 3, SPECIES[level]);
+}
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .05);
+  last = now;
+  if (paused && playing) {
+    text('PAUSED. Press P to resume', W / 2, H / 2, '#fff', 'center', 20);
+    return requestAnimationFrame(frame);
+  }
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    s.z -= dt * (.06 + level * .02);
+    if (s.z <= .05) s.z = 1;
+    g.fillStyle = `rgba(200,220,255,${1.1 - s.z})`;
+    g.fillRect(W / 2 + s.x / s.z * W / 2, H / 2 + s.y / s.z * H / 2, 2, 2);
+  }
+  if (playing) update(dt);
+  requestAnimationFrame(frame);
+}
+
+function update(dt) {
+  if ((spawn -= dt) <= 0) {
+    add();
+    spawn = 1.3 - level * .1;
+  }
+  objects = objects.filter(o => {
+    const keep = (o.z -= dt * (.09 + level * .012)) > .08;
+    if (!keep && o.kind === 'target') missed++;
+    return keep;
+  });
+  // the scanner reads one object at a time: the nearest under it
+  let scan, best = 1e9;
+  for (const o of objects) {
+    const [x, y, r] = place(o), d = Math.hypot(x - ship.x, y - ship.y);
+    if (d < r + 30 && d < best) { best = d; scan = o; }
+  }
+  if (scan) {
+    const before = scan.conf;
+    scan.conf = Math.min(.99, before + dt * (1.1 - level * .08) * (scan.hidden ? .6 : 1));
+    if (before < .9 && scan.conf >= .9) beep(scan.kind === 'danger' ? 220 : 660);
+  }
+  for (const o of objects) if (o !== scan) o.held = 0;
+  if (scan && scan.name === 'space mine' && scan.conf >= .9) {
+    scan.held = (scan.held || 0) + dt;
+    const [x, y, r] = place(scan), limit = 1.6 - level * .1;
+    text(`UNSTABLE ${Math.max(limit - scan.held, 0).toFixed(1)}s`, x, y + r + 18, '#ff4d6d');
+    if (scan.held >= limit) {
+      objects.splice(objects.indexOf(scan), 1);
+      damage('Space mine self-destructed. Break the lock sooner');
+    }
+  }
+  for (const o of [...objects].sort((a, b) => b.z - a.z)) {
+    const [x, y, r] = place(o), known = o.conf >= .9;
+    const color = !known ? '#667' : o.kind === 'target' ? LEVELS[level][2] : o.kind === 'junk' ? '#998877' : '#ff4d6d';
+    circle(x, y, r * .7, color);
+    if (!known) for (let i = 0; i < 8; i++) g.fillRect(x + (Math.random() - .5) * r * 1.6, y + (Math.random() - .5) * r * 1.6, 4, 4);
+    if (o.hidden && !known) {
+      // occlusion: bars across part of the object
+      g.fillStyle = '#000';
+      for (let i = -1; i < 2; i++) g.fillRect(x - r, y + i * r * .45 - 3, r * 2, 6);
+    }
+    if (o.conf > 0) {
+      const tint = known ? color : '#7df3ff';
+      brackets(x, y, r, tint);
+      const label = o.conf < .35 ? '???' : o.fake && o.conf < .75 ? LEVELS[level][1] : o.name;
+      text(`${label} ${o.conf.toFixed(2)}`, x, y - r - 7, tint);
+    }
+  }
+  for (const a of aliens) {
+    a.t += dt;
+    a.x += (ship.x + a.side + Math.sin(a.t) * 120 - a.x) * dt * .5;
+    a.y = 90 + Math.sin(a.t * 2) * 30;
+    alien(a.x, a.y, a.t);
+    if ((a.wait -= dt) <= 0) {
+      const angle = Math.atan2(ship.y - a.y, ship.x - a.x), v = 170 + level * 25;
+      bolts.push({x: a.x, y: a.y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v});
+      a.wait = 5 - level * .25;
+    }
+  }
+  bolts = bolts.filter(b => {
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    circle(b.x, b.y, 4 + level * .7, '#ff4d6d');
+    if (Math.hypot(b.x - ship.x, b.y - ship.y) < 14 + level) {
+      damage('Hit by alien fire');
+      return false;
+    }
+    return b.x > 0 && b.x < W && b.y > 0 && b.y < H;
+  });
+  brackets(ship.x, ship.y, 18, '#7df3ff');
+  circle(ship.x, ship.y, 3, '#c69cff');
+  text(LEVELS[level][0], 16, 28, '#eef2ff', 'left', 15);
+  text(`${LEVELS[level][1]}: ${got}/${goal()}`, 16, 50, LEVELS[level][2], 'left');
+  text(`shields: ${'◆'.repeat(Math.max(shield, 0))}`, 16, 70, '#7df3ff', 'left');
+  if ((flash -= dt) > 0) {
+    g.fillStyle = `rgba(125,243,255,${flash * .5})`;
+    g.fillRect(0, 0, W, H);
+  }
+  if ((noteTime -= dt) > 0) text(note, W / 2, H - 70, '#fff', 'center', 15);
+}
+brief();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
