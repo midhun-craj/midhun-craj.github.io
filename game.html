@@ -18,12 +18,26 @@ button{margin-top:18px;font:600 1rem system-ui;padding:10px 26px;border:0;border
 /* control strip below the play area */
 #bar{left:0;right:0;bottom:0;padding:10px 12px;align-items:center;background:#0a0d1f;border-top:1px solid #7df3ff44}
 #exit{position:static;margin-left:auto}
+#bar button.icon{display:flex;align-items:center;gap:6px;min-width:46px;height:40px;justify-content:center;padding:0 12px;background:#141a36;color:#7df3ff;border:1px solid #7df3ff55;border-radius:10px}
+.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pad{display:none}
+@media (pointer:coarse){
+#pad{display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 14px 6px;touch-action:none;user-select:none;-webkit-user-select:none}
+#stick{width:108px;height:108px;border-radius:50%;background:radial-gradient(#1b2350,#0a0d1f);border:2px solid #7df3ff66;display:grid;place-items:center;touch-action:none}
+#stick i{width:48px;height:48px;border-radius:50%;background:#7df3ff;box-shadow:0 0 16px #7df3ff;pointer-events:none}
+#bar #grab{margin:0;width:78px;height:78px;padding:0;border-radius:50%;font-size:1.6rem;background:#c69cff;box-shadow:0 5px 0 #6d4bb0}
+#bar #grab:active{transform:translateY(4px);box-shadow:0 1px 0 #6d4bb0}
+#panel{top:42%;max-height:64vh;z-index:5}
+}
+#bar #exit{min-width:46px;height:40px;justify-content:center;padding:0 12px;gap:6px}
+#exit span:empty{display:none}
+#exit:not(:hover):not(.sure){background:#141a36;color:#7df3ff;border-color:#7df3ff55}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="panel"><h1 id="title"></h1><p id="msg"></p><button id="go">Launch</button></div>
-<div id="bar"><button id="pulse">Scan pulse (2)</button><button id="pause">Pause</button><button id="mute">Sound on</button><button id="music">Music off</button><a id="exit" href="./" aria-label="Exit to portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Exit</span></a></div>
+<div id="bar"><div id="pad"><div id="stick" aria-label="Joystick"><i></i></div><button id="grab" aria-label="Collect">A</button></div><button id="pulse" class="icon"></button><button id="pause" class="icon"></button><button id="mute" class="icon"></button><button id="music" class="icon"></button><a id="exit" href="./" aria-label="Exit to portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span></span></a></div>
 <script>
 // GitHub Pages also serves this file at /game, so show the shorter address
 if (location.hostname.endsWith('github.io')) history.replaceState(null, '', location.pathname.replace(/\.html$/, ''));
@@ -61,17 +75,17 @@ function pulse() {
   pulses--;
   flash = .4;
   objects.forEach(o => o.conf = .99);
-  $('pulse').textContent = `Scan pulse (${pulses})`;
+  ui();
   beep(300, .4, 'triangle');
 }
 function togglePause() {
   if (!playing) return;
   paused = !paused;
-  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  ui();
 }
 function toggleMute() {
   muted = !muted;
-  $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+  ui();
 }
 $('pulse').onclick = pulse;
 // mid-game, the first press pauses and asks, so a stray click can't end the run
@@ -81,10 +95,10 @@ $('exit').onclick = e => {
   e.preventDefault();
   if (!paused) togglePause();
   button.classList.add('sure');
-  button.lastElementChild.textContent = 'Quit game?';
+  button.lastElementChild.textContent = 'Quit?';
   setTimeout(() => {
     button.classList.remove('sure');
-    button.lastElementChild.textContent = 'Exit';
+    button.lastElementChild.textContent = '';
   }, 3000);
 };
 $('pause').onclick = togglePause;
@@ -93,11 +107,51 @@ $('mute').onclick = toggleMute;
 const song = new Audio('music.mp3');
 song.loop = true;
 song.volume = .35;
+const ICONS = {
+  pulse: '<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="10"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+  sound: '<path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'
+};
+function ui() {
+  const set = (id, icon, label, off, extra = '') => {
+    $(id).innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}${off ? '<path d="M3 3l18 18"/>' : ''}</svg>${extra}`;
+    $(id).title = label;
+    $(id).setAttribute('aria-label', label);
+  };
+  set('pulse', 'pulse', 'Scan pulse', !pulses, pulses);
+  set('pause', paused ? 'play' : 'pause', paused ? 'Resume' : 'Pause');
+  set('mute', 'sound', muted ? 'Sound off' : 'Sound on', muted);
+  set('music', 'music', song.paused ? 'Music off' : 'Music on', song.paused);
+}
+ui();
+resize();
+
+// joystick: how far you push sets how fast the scanner moves
+const stick = $('stick'), knob = stick.firstElementChild;
+let joy = {x: 0, y: 0}, joyId = null;
+function push(e) {
+  const r = stick.getBoundingClientRect();
+  let x = (e.clientX - r.left - r.width / 2) / 40, y = (e.clientY - r.top - r.height / 2) / 40;
+  const len = Math.max(1, Math.hypot(x, y));
+  joy = {x: x / len, y: y / len};
+  knob.style.transform = `translate(${joy.x * 30}px,${joy.y * 30}px)`;
+}
+stick.onpointerdown = e => { joyId = e.pointerId; stick.setPointerCapture(joyId); push(e); };
+stick.onpointermove = e => { if (e.pointerId === joyId) push(e); };
+stick.onpointerup = stick.onpointercancel = () => {
+  joyId = null;
+  joy = {x: 0, y: 0};
+  knob.style.transform = '';
+};
+$('grab').onpointerdown = () => { if (playing && !paused) collect(ship.x, ship.y, true); };
+
 $('music').onclick = async () => {
   if (song.paused) {
-    try { await song.play(); } catch { $('music').textContent = 'Music unavailable'; return; }
+    try { await song.play(); } catch { return; }
   } else song.pause();
-  $('music').textContent = song.paused ? 'Music off' : 'Music on';
+  ui();
   $('music').blur();
 };
 addEventListener('keydown', e => {
@@ -128,7 +182,7 @@ function show(title, msg, button) {
 }
 function brief() {
   const [name, target] = LEVELS[level];
-  show(`Level ${level + 1} of 7. ${name}`, `Collect ${goal()} × ${target}. Hold your scanner on an object until it reaches 0.90, then click or tap it. Dangerous objects kill you, and a space mine explodes if you stay locked on it. Alien ships this level: ${level + 1}. On a phone, drag anywhere to move the scanner and tap to collect. Keys: Space for scan pulse, P to pause, M to mute.` + (level > 1 ? ' Warning: some hazards disguise themselves at low confidence.' : ''), 'Launch');
+  show(`Level ${level + 1} of 7. ${name}`, `Collect ${goal()} × ${target}. Hold your scanner on an object until it reaches 0.90, then click or tap it. Dangerous objects kill you, and a space mine explodes if you stay locked on it. Alien ships this level: ${level + 1}. On a phone, steer with the joystick and press A to collect. Keys: Space for scan pulse, P to pause, M to mute.` + (level > 1 ? ' Warning: some hazards disguise themselves at low confidence.' : ''), 'Launch');
 }
 $('go').onclick = () => {
   objects = [];
@@ -139,8 +193,7 @@ $('go').onclick = () => {
   picks = missed = 0;
   pulses = 2;
   paused = false;
-  $('pulse').textContent = 'Scan pulse (2)';
-  $('pause').textContent = 'Pause';
+  ui();
   audio ||= new AudioContext();
   audio.resume();
   $('go').blur();
@@ -204,7 +257,7 @@ function collect(px, py, touch) {
   if (!playing || paused) return;
   const hit = objects.findLast(o => {
     const [x, y, r] = place(o);
-    return Math.hypot(x - px, y - py) < r + (touch ? 24 : 14);
+    return Math.hypot(x - px, y - py) < r + (touch ? 30 : 14);
   });
   // on touch screens a tap only collects a fully identified object
   if (!hit || (touch && hit.conf < .9)) return;
@@ -298,6 +351,8 @@ function frame(now) {
 }
 
 function update(dt) {
+  ship.x = Math.max(18, Math.min(W - 18, ship.x + joy.x * 420 * dt));
+  ship.y = Math.max(18, Math.min(H - 18, ship.y + joy.y * 420 * dt));
   if ((spawn -= dt) <= 0) {
     add();
     spawn = 1.3 - level * .1;
